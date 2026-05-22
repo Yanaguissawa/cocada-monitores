@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cocada — Calendário de Monitores</title>
+<script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@3.28.0/dist/msal-browser.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,sans-serif;background:#f0f4f8;min-height:100vh;display:flex;align-items:flex-start;justify-content:center;padding:2rem 1rem}
+.container{width:100%;max-width:640px}
+.header{text-align:center;margin-bottom:1.5rem}
+.header h1{font-size:22px;color:#1F4E79;font-weight:700;letter-spacing:-0.3px}
+.header p{font-size:13px;color:#666;margin-top:5px}
+.card{background:#fff;border-radius:12px;border:1px solid #dde5ef;padding:1.5rem;margin-bottom:1rem;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+.step-header{display:flex;align-items:center;gap:12px;margin-bottom:1.25rem}
+.step-num{width:30px;height:30px;border-radius:50%;background:#1F4E79;color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex-shrink:0}
+.step-num.done{background:#2e7d32}
+.step-title{font-size:16px;font-weight:600;color:#1F4E79}
+.field{margin-bottom:1rem}
+.field label{display:block;font-size:13px;color:#555;margin-bottom:5px;font-weight:500}
+.field input,.field select{width:100%;padding:9px 12px;border:1.5px solid #cdd5df;border-radius:7px;font-size:14px;color:#222;outline:none;transition:border .2s}
+.field input:focus,.field select:focus{border-color:#2E75B6;box-shadow:0 0 0 3px rgba(46,117,182,.12)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.btn{border:none;border-radius:8px;padding:12px 20px;font-size:14px;font-weight:600;cursor:pointer;width:100%;transition:all .2s}
+.btn-ms{background:#0078d4;color:#fff;display:flex;align-items:center;justify-content:center;gap:10px}
+.btn-ms:hover{background:#106ebe}
+.btn-ms:disabled{opacity:.55;cursor:not-allowed}
+.btn-primary{background:#1F4E79;color:#fff}
+.btn-primary:hover{background:#2E75B6}
+.btn-primary:disabled{opacity:.55;cursor:not-allowed}
+.btn-sm{background:#fff;color:#555;border:1px solid #cdd5df;border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer;font-weight:500}
+.btn-sm:hover{border-color:#1F4E79;color:#1F4E79}
+.alert{padding:12px 15px;border-radius:8px;font-size:13px;margin-top:.75rem;line-height:1.6}
+.a-ok{background:#e8f5e9;color:#1b5e20;border:1px solid #a5d6a7}
+.a-err{background:#fdecea;color:#b71c1c;border:1px solid #ef9a9a}
+.a-info{background:#e3f2fd;color:#0d47a1;border:1px solid #90caf9}
+.a-warn{background:#fff8e1;color:#e65100;border:1px solid #ffcc80}
+.badge{border-radius:999px;padding:4px 12px;font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:6px}
+.badge-ok{background:#e8f5e9;color:#2e7d32}
+.preview{background:#f0f4f8;border-radius:7px;padding:10px 13px;font-family:monospace;font-size:12px;color:#444;margin-top:8px;word-break:break-all;min-height:38px;border:1px solid #e0e7ef}
+.spinner{display:inline-block;width:15px;height:15px;border:2.5px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:spin .75s linear infinite;vertical-align:middle;margin-right:7px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.divider{border:none;border-top:1px solid #eef0f5;margin:1.25rem 0}
+.link{color:#0d47a1;text-decoration:underline;cursor:pointer}
+.tag{display:inline-block;background:#e8f5e9;color:#1b5e20;border-radius:5px;padding:2px 9px;font-size:12px;margin:2px;font-weight:600}
+.ms-logo{width:20px;height:20px;flex-shrink:0}
+.config-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hint{font-size:11px;color:#888;margin-top:4px}
+.connected-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.avatar{width:32px;height:32px;border-radius:50%;background:#1F4E79;color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex-shrink:0}
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="header">
+    <h1>📋 Cocada — Calendário de Monitores</h1>
+    <p>Synviagroup · SharePoint · 2026 · v2.0</p>
+  </div>
+
+  <!-- STEP 1: AZURE CONFIG -->
+  <div class="card" id="card-config" style="display:none">
+    <div class="step-header">
+      <div class="step-num" id="num-config">1</div>
+      <span class="step-title">Configuração Azure AD</span>
+    </div>
+    <div id="config-form">
+      <div class="alert a-info" style="margin-bottom:1rem">
+        Cole aqui o <strong>Client ID</strong> e <strong>Tenant ID</strong> do app registrado no Azure AD.<br>
+        <span style="font-size:12px">Primeira vez? Veja o guia de configuração abaixo.</span>
+      </div>
+      <div class="config-row">
+        <div class="field">
+          <label>Application (Client) ID</label>
+          <input type="text" id="client-id" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx">
+          <div class="hint">Azure Portal → App registrations → Overview</div>
+        </div>
+        <div class="field">
+          <label>Directory (Tenant) ID</label>
+          <input type="text" id="tenant-id" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx">
+          <div class="hint">Azure Portal → App registrations → Overview</div>
+        </div>
+      </div>
+      <button class="btn btn-primary" onclick="saveConfig()">Salvar configuração</button>
+      <div id="config-result"></div>
+    </div>
+    <div id="config-done" style="display:none">
+      <div class="connected-bar">
+        <span class="badge badge-ok">✔ Configurado</span>
+        <span style="font-size:12px;color:#666" id="config-summary"></span>
+        <button class="btn-sm" onclick="resetConfig()" style="margin-left:auto">Alterar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 2: LOGIN -->
+  <div class="card" id="card-login">
+    <div class="step-header">
+      <div class="step-num" id="num-login">2</div>
+      <span class="step-title">Entrar com Microsoft</span>
+    </div>
+    <div id="login-form">
+      <button class="btn btn-ms" onclick="loginMicrosoft()" id="btn-login">
+        <svg class="ms-logo" viewBox="0 0 21 21" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect x="1" y="1" width="9" height="9" fill="#f25022"/>
+          <rect x="11" y="1" width="9" height="9" fill="#7fba00"/>
+          <rect x="1" y="11" width="9" height="9" fill="#00a4ef"/>
+          <rect x="11" y="11" width="9" height="9" fill="#ffb900"/>
+        </svg>
+        Entrar com conta Synviagroup
+      </button>
+      <div class="alert a-info" style="margin-top:.75rem;font-size:12px">
+        Uma janela de login Microsoft será aberta. Use sua conta corporativa <strong>@synviagroup.com</strong>.
+      </div>
+    </div>
+    <div id="login-done" style="display:none">
+      <div class="connected-bar">
+        <div class="avatar" id="user-initials"></div>
+        <div>
+          <div style="font-size:14px;font-weight:600;color:#222" id="user-name"></div>
+          <div style="font-size:12px;color:#888" id="user-email"></div>
+        </div>
+        <span class="badge badge-ok" style="margin-left:auto">✔ Autenticado</span>
+        <button class="btn-sm" onclick="logoutMicrosoft()">Sair</button>
+      </div>
+    </div>
+    <div id="login-result"></div>
+  </div>
+
+  <!-- STEP 3: FORM -->
+  <div class="card" id="card-form" style="opacity:.45;pointer-events:none">
+    <div class="step-header">
+      <div class="step-num">3</div>
+      <span class="step-title">Registrar visita</span>
+    </div>
+    <div class="row">
+      <div class="field"><label>Estudo</label><input type="text" id="study" placeholder="ex: MOV04_FLA-01-IB" oninput="updatePreview()"></div>
+      <div class="field"><label>Site / Centro</label><input type="text" id="site-code" placeholder="ex: SYNVIALABS" oninput="updatePreview()"></div>
+    </div>
+    <div class="field"><label>Nome do monitor</label><input type="text" id="monitor" placeholder="ex: Simone Merkel" oninput="updatePreview()"></div>
+    <div class="row">
+      <div class="field">
+        <label>Mês</label>
+        <select id="month" onchange="updatePreview()">
+          <option value="1">Janeiro</option><option value="2">Fevereiro</option><option value="3">Março</option>
+          <option value="4">Abril</option><option value="5">Maio</option><option value="6">Junho</option>
+          <option value="7">Julho</option><option value="8">Agosto</option><option value="9">Setembro</option>
+          <option value="10">Outubro</option><option value="11">Novembro</option><option value="12">Dezembro</option>
+        </select>
+      </div>
+      <div class="field"><label>Dias (separados por vírgula)</label><input type="text" id="dates" placeholder="ex: 3, 14, 22" oninput="updatePreview()"></div>
+    </div>
+    <hr class="divider">
+    <div style="font-size:12px;color:#888;margin-bottom:6px">Prévia do registro:</div>
+    <div class="preview" id="preview">—</div>
+    <button class="btn btn-primary" style="margin-top:1rem" onclick="submitVisits()" id="btn-submit">📅 Registrar no calendário</button>
+    <div id="submit-result"></div>
+  </div>
+
+  <!-- GUIA DE CONFIGURAÇÃO -->
+  <div class="card" style="border-left:4px solid #0078d4">
+    <div style="font-size:15px;font-weight:700;color:#0078d4;margin-bottom:1rem">📘 Guia: Registrar app no Azure AD (TI)</div>
+    <div style="font-size:13px;line-height:1.8;color:#333">
+      <p style="margin-bottom:.75rem">Faça isso <strong>uma única vez</strong>. Depois, todos os monitores poderão usar o app sem configuração adicional.</p>
+      <ol style="padding-left:1.25rem;display:flex;flex-direction:column;gap:.5rem">
+        <li>Acesse <a class="link" href="https://portal.azure.com" target="_blank">portal.azure.com</a> com uma conta de administrador</li>
+        <li>Vá em <strong>Azure Active Directory → App registrations → New registration</strong></li>
+        <li>Nome: <code style="background:#f0f4f8;padding:1px 5px;border-radius:3px">Cocada Monitores</code></li>
+        <li>Tipo de conta: <strong>"Accounts in this organizational directory only (Synviagroup)"</strong></li>
+        <li>Redirect URI: selecione <strong>Single-page application (SPA)</strong> e informe a URL onde este arquivo HTML está hospedado<br>
+          <span style="font-size:12px;color:#888">(ex: URL do SharePoint onde o arquivo está salvo, ou <code>http://localhost</code> para testes locais)</span>
+        </li>
+        <li>Clique em <strong>Register</strong></li>
+        <li>Copie o <strong>Application (Client) ID</strong> e o <strong>Directory (Tenant) ID</strong> da tela Overview</li>
+        <li>Vá em <strong>API permissions → Add a permission → Microsoft Graph → Delegated</strong></li>
+        <li>Adicione: <code style="background:#f0f4f8;padding:1px 5px;border-radius:3px">Files.ReadWrite.All</code> e <code style="background:#f0f4f8;padding:1px 5px;border-radius:3px">Sites.Read.All</code></li>
+        <li>Clique em <strong>"Grant admin consent for Synviagroup"</strong></li>
+        <li>Cole o Client ID e Tenant ID no campo acima e salve!</li>
+      </ol>
+    </div>
+  </div>
+
+</div>
+<script>
+const SP={hostname:'synviagroup.sharepoint.com',sitePath:'/sites/Synova',fileName:'Calendario_Visitas_Monitores_2026.xlsx',year:2026};
+const MONTHS=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+const SCOPES=['Files.ReadWrite.All','Sites.Read.All','User.Read'];
+
+let msalInstance=null,currentAccount=null,siteId='',driveId='',itemId='',worksheets=[];
+
+function saveConfig(){
+  const cid=document.getElementById('client-id').value.trim();
+  const tid=document.getElementById('tenant-id').value.trim();
+  const uuidRe=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if(!uuidRe.test(cid)||!uuidRe.test(tid)){
+    document.getElementById('config-result').innerHTML='<div class="alert a-err">IDs inválidos. Verifique o formato (xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx).</div>';return;
+  }
+  localStorage.setItem('cocada_client',cid);
+  localStorage.setItem('cocada_tenant',tid);
+  initMsal(cid,tid);
+}
+
+function resetConfig(){
+  localStorage.removeItem('cocada_client');
+  localStorage.removeItem('cocada_tenant');
+  document.getElementById('config-form').style.display='block';
+  document.getElementById('config-done').style.display='none';
+  document.getElementById('card-login').style.opacity='.45';
+  document.getElementById('card-login').style.pointerEvents='none';
+  msalInstance=null;
+}
+
+function initMsal(cid,tid){
+  msalInstance=new msal.PublicClientApplication({
+    auth:{clientId:cid,authority:'https://login.microsoftonline.com/'+tid,redirectUri:window.location.href.split('?')[0].split('#')[0]},
+    cache:{cacheLocation:'localStorage',storeAuthStateInCookie:true}
+  });
+  msalInstance.initialize().then(()=>{
+    document.getElementById('config-form').style.display='none';
+    document.getElementById('config-done').style.display='block';
+    document.getElementById('config-summary').textContent='Client: '+cid.substring(0,8)+'...';
+    document.getElementById('card-login').style.opacity='1';
+    document.getElementById('card-login').style.pointerEvents='auto';
+    // Check if already logged in
+    const accounts=msalInstance.getAllAccounts();
+    if(accounts.length>0){currentAccount=accounts[0];showUserLoggedIn(accounts[0]);}
+  }).catch(e=>{ document.getElementById('config-result').innerHTML='<div class="alert a-err">Erro ao inicializar MSAL: '+e.message+'</div>'; });
+}
+
+async function loginMicrosoft(){
+  const btn=document.getElementById('btn-login');
+  btn.innerHTML='<span class="spinner"></span> Abrindo login...';
+  btn.disabled=true;
+  document.getElementById('login-result').innerHTML='';
+  try{
+    const result=await msalInstance.loginPopup({scopes:SCOPES,prompt:'select_account'});
+    currentAccount=result.account;
+    await discoverFile(result.accessToken);
+    showUserLoggedIn(result.account);
+  }catch(e){
+    document.getElementById('login-result').innerHTML='<div class="alert a-err">Erro no login: '+e.message+'</div>';
+    btn.innerHTML='<svg class="ms-logo" viewBox="0 0 21 21" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="9" height="9" fill="#f25022"/><rect x="11" y="1" width="9" height="9" fill="#7fba00"/><rect x="1" y="11" width="9" height="9" fill="#00a4ef"/><rect x="11" y="11" width="9" height="9" fill="#ffb900"/></svg> Entrar com conta Synviagroup';
+    btn.disabled=false;
+  }
+}
+
+function logoutMicrosoft(){
+  msalInstance.logoutPopup({account:currentAccount}).then(()=>{
+    currentAccount=null; siteId=''; driveId=''; itemId=''; worksheets=[];
+    document.getElementById('login-form').style.display='block';
+    document.getElementById('login-done').style.display='none';
+    document.getElementById('card-form').style.opacity='.45';
+    document.getElementById('card-form').style.pointerEvents='none';
+    const btn=document.getElementById('btn-login');
+    btn.innerHTML='<svg class="ms-logo" viewBox="0 0 21 21" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="9" height="9" fill="#f25022"/><rect x="11" y="1" width="9" height="9" fill="#7fba00"/><rect x="1" y="11" width="9" height="9" fill="#00a4ef"/><rect x="11" y="11" width="9" height="9" fill="#ffb900"/></svg> Entrar com conta Synviagroup';
+    btn.disabled=false;
+  });
+}
+
+function showUserLoggedIn(account){
+  const name=account.name||account.username;
+  const initials=name.split(' ').map(n=>n[0]).join('').substring(0,2).toUpperCase();
+  document.getElementById('user-initials').textContent=initials;
+  document.getElementById('user-name').textContent=name;
+  document.getElementById('user-email').textContent=account.username;
+  document.getElementById('login-form').style.display='none';
+  document.getElementById('login-done').style.display='block';
+  document.getElementById('card-form').style.opacity='1';
+  document.getElementById('card-form').style.pointerEvents='auto';
+  document.getElementById('month').value=new Date().getMonth()+1;
+}
+
+async function getToken(){
+  const r=await msalInstance.acquireTokenSilent({scopes:SCOPES,account:currentAccount});
+  return r.accessToken;
+}
+
+async function gGet(path,tok){
+  const r=await fetch('https://graph.microsoft.com/v1.0'+path,{headers:{Authorization:'Bearer '+tok}});
+  const b=await r.json();
+  if(!r.ok)throw new Error('HTTP '+r.status+': '+(b.error?.message||JSON.stringify(b)));
+  return b;
+}
+
+async function gPatch(path,body,tok){
+  const r=await fetch('https://graph.microsoft.com/v1.0'+path,{method:'PATCH',headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(!r.ok){const e=await r.json();throw new Error('HTTP '+r.status+': '+(e.error?.message||JSON.stringify(e)));}
+  return r.json();
+}
+
+async function discoverFile(tok){
+  const site=await gGet('/sites/'+SP.hostname+':'+SP.sitePath,tok);
+  siteId=site.id;
+  let drive=await gGet('/sites/'+siteId+'/drive',tok);
+  driveId=drive.id;
+  const sr=await gGet('/sites/'+siteId+'/drives/'+driveId+'/root/search(q=\''+encodeURIComponent(SP.fileName)+'\')',tok);
+  let file=sr.value&&sr.value.find(f=>f.name===SP.fileName);
+  if(!file){
+    const rc=await gGet('/sites/'+siteId+'/drives/'+driveId+'/root/children',tok);
+    file=rc.value&&rc.value.find(f=>f.name===SP.fileName);
+  }
+  if(!file)throw new Error('Arquivo "'+SP.fileName+'" não encontrado no SharePoint. Verifique o nome e as permissões.');
+  itemId=file.id;
+  const wsR=await gGet('/sites/'+siteId+'/drives/'+driveId+'/items/'+itemId+'/workbook/worksheets',tok);
+  worksheets=wsR.value;
+}
+
+function getCellAddress(month,day){
+  const fd=new Date(SP.year,month-1,1).getDay();
+  const fm=(fd+6)%7;
+  const ap=fm+(day-1);
+  return String.fromCharCode(64+3+(ap%7))+(5+Math.floor(ap/7));
+}
+
+function updatePreview(){
+  const s=document.getElementById('study').value.trim();
+  const si=document.getElementById('site-code').value.trim();
+  const m=document.getElementById('monitor').value.trim();
+  const d=document.getElementById('dates').value.trim();
+  const mo=parseInt(document.getElementById('month').value);
+  if(!s&&!si&&!m){document.getElementById('preview').textContent='—';return;}
+  const entry=[s,si,m].filter(Boolean).join('_');
+  const days=d?d.split(/[,\s]+/).map(x=>x.trim()).filter(Boolean).join(', '):'—';
+  document.getElementById('preview').textContent=entry+'  |  '+MONTHS[mo-1]+': dias '+days;
+}
+
+async function submitVisits(){
+  const study=document.getElementById('study').value.trim();
+  const siteCode=document.getElementById('site-code').value.trim();
+  const monitor=document.getElementById('monitor').value.trim();
+  const datesRaw=document.getElementById('dates').value.trim();
+  const month=parseInt(document.getElementById('month').value);
+  if(!study||!siteCode||!monitor||!datesRaw){
+    document.getElementById('submit-result').innerHTML='<div class="alert a-err">Preencha todos os campos.</div>';return;
+  }
+  const dates=datesRaw.split(/[,\s]+/).map(x=>parseInt(x)).filter(d=>!isNaN(d)&&d>=1&&d<=31);
+  if(!dates.length){document.getElementById('submit-result').innerHTML='<div class="alert a-err">Nenhuma data válida.</div>';return;}
+  const entry=study+'_'+siteCode+'_'+monitor;
+  const sheetName=MONTHS[month-1];
+  const ws=worksheets.find(w=>w.name===sheetName);
+  if(!ws){document.getElementById('submit-result').innerHTML='<div class="alert a-err">Aba "'+sheetName+'" não encontrada.</div>';return;}
+  const btn=document.getElementById('btn-submit');
+  btn.innerHTML='<span class="spinner"></span> Registrando...';
+  btn.disabled=true;
+  document.getElementById('submit-result').innerHTML='';
+  let ok=0,errors=[];
+  try{
+    const tok=await getToken();
+    const base='/sites/'+siteId+'/drives/'+driveId+'/items/'+itemId+'/workbook/worksheets(\''+encodeURIComponent(sheetName)+'\')';
+    for(const day of dates){
+      const addr=getCellAddress(month,day);
+      try{
+        const cur=await gGet(base+'/range(address=\''+addr+'\')',tok);
+        const cv=(cur.values[0][0]||'').toString().trim();
+        const nv=cv?cv+'\n'+entry:entry;
+        await gPatch(base+'/range(address=\''+addr+'\')',{values:[[nv]]},tok);
+        await gPatch(base+'/range(address=\''+addr+'\')/format/fill',{color:'#70AD47'},tok);
+        await gPatch(base+'/range(address=\''+addr+'\')/format/font',{color:'#FFFFFF',bold:true},tok);
+        ok++;
+      }catch(e){errors.push('Dia '+day+': '+e.message);}
+    }
+  }catch(e){errors.push('Erro de autenticação: '+e.message);}
+  btn.innerHTML='📅 Registrar no calendário';
+  btn.disabled=false;
+  if(ok>0&&!errors.length){
+    const tags=dates.map(d=>'<span class="tag">'+d+'/'+(month<10?'0'+month:month)+'</span>').join('');
+    document.getElementById('submit-result').innerHTML='<div class="alert a-ok"><strong>✔ '+ok+' visita'+(ok>1?'s':'')+' registrada'+(ok>1?'s':'')+' em '+sheetName+'!</strong><br><span style="font-family:monospace;font-size:12px">'+entry+'</span><br><br>'+tags+'</div>';
+  }else{
+    document.getElementById('submit-result').innerHTML='<div class="alert a-err"><strong>Erros:</strong><br>'+errors.join('<br>')+'</div>';
+  }
+}
+
+// Init on load — IDs pre-configured
+window.addEventListener('load',()=>{
+  const cid='2c68e8e3-f7a0-4c8c-8cf2-feab341af1d4';
+  const tid='fee1b506-24b6-444a-919e-83df9442dc5d';
+  document.getElementById('client-id').value=cid;
+  document.getElementById('tenant-id').value=tid;
+  initMsal(cid,tid);
+});
+</script>
+</body>
+</html>
