@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Cocada — Calendário de Monitores</title>
-<script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@3.28.0/dist/msal-browser.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@2.38.3/dist/msal-browser.min.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:Arial,sans-serif;background:#f0f4f8;min-height:100vh;display:flex;align-items:flex-start;justify-content:center;padding:2rem 1rem}
@@ -212,20 +212,24 @@ function resetConfig(){
 }
 
 function initMsal(cid,tid){
-  msalInstance=new msal.PublicClientApplication({
-    auth:{clientId:cid,authority:'https://login.microsoftonline.com/'+tid,redirectUri:window.location.href.split('?')[0].split('#')[0]},
-    cache:{cacheLocation:'localStorage',storeAuthStateInCookie:true}
-  });
-  msalInstance.initialize().then(()=>{
+  try{
+    msalInstance=new msal.PublicClientApplication({
+      auth:{clientId:cid,authority:'https://login.microsoftonline.com/'+tid,redirectUri:window.location.href.split('?')[0].split('#')[0]},
+      cache:{cacheLocation:'localStorage',storeAuthStateInCookie:true}
+    });
     document.getElementById('config-form').style.display='none';
     document.getElementById('config-done').style.display='block';
     document.getElementById('config-summary').textContent='Client: '+cid.substring(0,8)+'...';
     document.getElementById('card-login').style.opacity='1';
     document.getElementById('card-login').style.pointerEvents='auto';
-    // Check if already logged in
-    const accounts=msalInstance.getAllAccounts();
-    if(accounts.length>0){currentAccount=accounts[0];showUserLoggedIn(accounts[0]);}
-  }).catch(e=>{ document.getElementById('config-result').innerHTML='<div class="alert a-err">Erro ao inicializar MSAL: '+e.message+'</div>'; });
+    // Handle redirect response (v2)
+    msalInstance.handleRedirectPromise().then(()=>{
+      const accounts=msalInstance.getAllAccounts();
+      if(accounts.length>0){currentAccount=accounts[0];showUserLoggedIn(accounts[0]);}
+    }).catch(e=>console.warn('Redirect handle:',e));
+  }catch(e){
+    document.getElementById('config-result').innerHTML='<div class="alert a-err">Erro ao inicializar MSAL: '+e.message+'</div>';
+  }
 }
 
 async function loginMicrosoft(){
